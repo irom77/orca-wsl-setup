@@ -9,8 +9,8 @@ Notes for the Orca Linux runtime used by the Orca client on Windows.
 - Orca CLI: `~/.local/bin/orca-ide`
 - Orca profile: `~/.config/orca`
 - Runtime: Electron
-- Windows Orca client version at last check: `1.4.240`
-- WSL Orca CLI version at last check: `1.4.240`
+- Windows Orca client version at last check: `1.4.281`
+- WSL Orca CLI version at last check: `1.4.281`
 - Tailscale address: private; use the current address shown by `tailscale status --self`.
 - Runtime port: `6768`
 
@@ -124,6 +124,60 @@ On Oct 25, 2026, the WSL runtime was updated from `1.4.227` to `1.4.240`, matchi
 
 Confirmed: after that update, Orca Mobile opened the WSL workspace successfully. Keep the Windows client and WSL runtime on the same Orca version; verify the installed Windows version before updating WSL.
 
+### Orca Mobile shows the host as disconnected or “Zenbook is offline”
+
+Orca Mobile connects through Orca Relay, not Tailscale. The iPhone does not have Tailscale installed, and it does not appear among the tailnet peers. Do not use Tailscale peer status to diagnose the phone. Mobile shows the host as `Zenbook`, the name of the Windows machine; mobile devices were paired through the Windows client.
+
+On Nov 27, 2026, the iPhone showed the host as disconnected and then `Zenbook` as offline. A few minutes later it recovered without any change on the computer. Checks at the time:
+
+- `orca-server.service` was active and had not restarted; port `6768` was listening; local HTTP returned `200`.
+- The Windows client and WSL runtime were both `1.4.240`.
+- The `mobile`-scope entry in `~/.config/orca/orca-devices.json` showed a fresh `lastSeenAt` when the phone reconnected.
+
+The root cause was not found. Likely causes are iOS suspending the app in the background, the phone changing networks, or a brief drop in the Windows client or Relay connection. If it happens again:
+
+1. Reopen Orca Mobile and refresh the host.
+2. Confirm the Windows Orca app is running on the Zenbook.
+3. Run the WSL health checks above and compare the Windows and WSL Orca versions.
+4. If it still stays offline, remove the host in Orca Mobile and pair it again from the Windows client.
+
+To see when each paired device last connected without printing tokens:
+
+```bash
+python3 -c 'import json,datetime;[print(d["scope"],d.get("name"),datetime.datetime.fromtimestamp(d["lastSeenAt"]/1000)) for d in json.load(open("/home/irom/.config/orca/orca-devices.json"))]'
+```
+
+`orca-devices.json` holds device tokens and phone keys; never copy its raw contents into this repository or logs. On Nov 27, 2026, two `mobile`-scope devices were registered: one was active that day, and the other had not been seen since Oct 25, 2026 (possibly an unused pairing).
+
+### WSL crashes or restarts repeatedly
+
+On Nov 28, 2026, the Ubuntu WSL VM restarted seven times between about 08:00 and 08:52 (see `journalctl --list-boots`), and the laptop was rebooted too. Orca was the suspect. At the time the Windows client had just been updated to `1.4.281` while the WSL runtime was still on `1.4.240`. The WSL runtime was then updated to `1.4.281` (see [Update the manually extracted Linux AppImage](#update-the-manually-extracted-linux-appimage)).
+
+The WSL memory limit in `%USERPROFILE%\.wslconfig` at that time:
+
+```ini
+[wsl2]
+memory=8GB
+swap=4GB
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+Facts recorded after the restarts: WSL `2.1.5.0`, kernel `5.15.146.1-2`. The current boot's kernel log had no OOM-killer entries. After the update, `orca-server.service` used about 600 MB. Total VM use was about 3.5 GB, mostly from several Claude Code and Codex sessions, each running its own Playwright and Context7 MCP processes. The root cause of the restarts was not confirmed.
+
+If it happens again, gather evidence before changing settings:
+
+```bash
+journalctl --list-boots --no-pager | tail
+journalctl -b -1 -k --no-pager | tail -40                 # end of the previous boot's kernel log
+journalctl -b -1 --no-pager | grep -iE 'oom|killed process'
+systemctl --user show orca-server.service -p MemoryCurrent
+free -m
+```
+
+Also check the Windows side: Event Viewer for Hyper-V or WSL errors, and `wsl --version`. WSL `2.1.5.0` is old; `wsl --update` is worth trying if restarts continue.
+
 ### If `systemctl --user` says “Failed to connect to bus”
 
 This happened on Oct 24, 2026. The user manager `user@1000.service` had been killed, leaving the user D-Bus socket behind but refusing connections. The Orca service unit itself was intact. From the Ubuntu shell, restore the user manager, then start Orca:
@@ -221,6 +275,10 @@ gemini --model gemini-3.8-flash
 ```
 
 ## Last recovery record
+
+On Nov 28, 2026, after repeated WSL restarts, the WSL runtime was updated from `1.4.240` to `1.4.281` to match the newly updated Windows client. The SHA-512 of the AppImage matched `latest-linux.yml`. The old tree was kept as `squashfs-root.previous`. After the update the service was active, port `6768` was listening, and local HTTP returned `200`. See [WSL crashes or restarts repeatedly](#wsl-crashes-or-restarts-repeatedly).
+
+On Nov 27, 2026, Orca Mobile on the iPhone briefly showed `Zenbook` as offline and then recovered by itself. The WSL runtime was healthy throughout and needed no changes. See [Orca Mobile shows the host as disconnected](#orca-mobile-shows-the-host-as-disconnected-or-zenbook-is-offline).
 
 On Nov 1, 2026, the Windows client could not reconnect because the Windows Tailscale node key had expired and the node was logged out. Logging in again with `tailscale.exe login` restored connectivity; the WSL runtime needed no changes. See [Tailscale node key expired](#tailscale-node-key-expired).
 
