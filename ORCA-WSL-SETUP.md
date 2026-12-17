@@ -126,20 +126,18 @@ Confirmed: after that update, Orca Mobile opened the WSL workspace successfully.
 
 ### Orca Mobile shows the host as disconnected or “Zenbook is offline”
 
-Orca Mobile connects through Orca Relay, not Tailscale. The iPhone does not have Tailscale installed, and it does not appear among the tailnet peers. Do not use Tailscale peer status to diagnose the phone. Mobile shows the host as `Zenbook`, the name of the Windows machine; mobile devices were paired through the Windows client.
+The iPhone connects to `Zenbook` through Orca Relay. The Windows client can still open WSL workspaces over Tailscale after losing its Orca Cloud session. The iPhone does not use Tailscale in this setup.
 
-On Nov 27, 2026, the iPhone showed the host as disconnected and then `Zenbook` as offline. A few minutes later it recovered without any change on the computer. Checks at the time:
+**Check the Windows sign-in before removing the mobile pairing.**
 
-- `orca-server.service` was active and had not restarted; port `6768` was listening; local HTTP returned `200`.
-- The Windows client and WSL runtime were both `1.4.240`.
-- The `mobile`-scope entry in `~/.config/orca/orca-devices.json` showed a fresh `lastSeenAt` when the phone reconnected.
+1. Open Orca on Windows and go to **Settings → Account**. Sign in with the same Orca account used on the iPhone. If Windows already shows that account as signed in, sign out and back in.
+2. Reopen Orca Mobile, refresh `Zenbook`, and open a WSL workspace to verify recovery.
+3. If the host stays offline, run the [WSL health checks](#health-checks) and compare the installed Windows and WSL versions.
+4. If those checks pass and the host remains offline, remove the host in Orca Mobile and pair it again from Windows.
 
-The root cause was not found. Likely causes are iOS suspending the app in the background, the phone changing networks, or a brief drop in the Windows client or Relay connection. If it happens again:
+On Dec 17, 2026, restarting Windows Orca left `Zenbook` offline on the iPhone. The Windows profile was still linked to the account, but its saved session file (`%APPDATA%\orca\profiles\local-default\account-session.json.enc`) was missing. Signing back in on Windows restored mobile access. The reason the session disappeared is unknown.
 
-1. Reopen Orca Mobile and refresh the host.
-2. Confirm the Windows Orca app is running on the Zenbook.
-3. Run the WSL health checks above and compare the Windows and WSL Orca versions.
-4. If it still stays offline, remove the host in Orca Mobile and pair it again from the Windows client.
+On Nov 27, 2026, a similar outage cleared after a few minutes without intervention. The cause of that incident remains unknown.
 
 To see when each paired device last connected without printing tokens:
 
@@ -275,6 +273,8 @@ gemini --model gemini-3.8-flash
 ```
 
 ## Last recovery record
+
+On Dec 17, 2026, signing back into Orca on Windows restored iPhone access to `Zenbook` without restarting WSL or pairing again. The Windows client and WSL runtime were both on `1.4.281`, and the WSL runtime returned HTTP `200`. See [Orca Mobile shows the host as disconnected](#orca-mobile-shows-the-host-as-disconnected-or-zenbook-is-offline).
 
 On Nov 28, 2026, after repeated WSL restarts, the WSL runtime was updated from `1.4.240` to `1.4.281` to match the newly updated Windows client. The SHA-512 of the AppImage matched `latest-linux.yml`. The old tree was kept as `squashfs-root.previous`. After the update the service was active, port `6768` was listening, and local HTTP returned `200`. See [WSL crashes or restarts repeatedly](#wsl-crashes-or-restarts-repeatedly).
 
