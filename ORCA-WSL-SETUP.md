@@ -9,8 +9,8 @@ Notes for the Orca Linux runtime used by the Orca client on Windows.
 - Orca CLI: `~/.local/bin/orca-ide`
 - Orca profile: `~/.config/orca`
 - Runtime: Electron
-- Windows Orca client version at last check: `1.4.281`
-- WSL Orca CLI version at last check: `1.4.281`
+- Windows Orca client version at last check: `1.4.314`
+- WSL Orca CLI version at last check: `1.4.314`
 - Tailscale address: private; use the current address shown by `tailscale status --self`.
 - Runtime port: `6768`
 
@@ -241,7 +241,8 @@ After confirming the extracted CLI reports the intended version, stop the servic
 
 ```bash
 systemctl --user stop orca-server.service
-mv ~/.local/opt/orca-app/squashfs-root ~/.local/opt/orca-app/squashfs-root.previous
+backup="$HOME/.local/opt/orca-app/squashfs-root.$(date +%Y%m%d-%H%M%S)"
+mv -T ~/.local/opt/orca-app/squashfs-root "$backup"
 mv /tmp/orca-app-update/squashfs-root ~/.local/opt/orca-app/squashfs-root
 systemctl --user start orca-server.service
 ~/.local/bin/orca-ide --version
@@ -273,6 +274,8 @@ gemini --model gemini-3.8-flash
 ```
 
 ## Last recovery record
+
+On Dec 18, 2026, the WSL runtime was updated from `1.4.281` to match Windows Orca `1.4.314`. The AppImage passed the release SHA-512 check. After restart, the service was active, port `6768` was listening, local HTTP returned `200`, and Windows Orca reconnected. The user confirmed that Orca Mobile also connected successfully. The rollback copy is `~/.local/opt/orca-app/squashfs-root.1.4.281`.
 
 On Dec 17, 2026, signing back into Orca on Windows restored iPhone access to `Zenbook` without restarting WSL or pairing again. The Windows client and WSL runtime were both on `1.4.281`, and the WSL runtime returned HTTP `200`. See [Orca Mobile shows the host as disconnected](#orca-mobile-shows-the-host-as-disconnected-or-zenbook-is-offline).
 
