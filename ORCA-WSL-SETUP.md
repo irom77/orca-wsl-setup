@@ -9,8 +9,8 @@ Notes for the Orca Linux runtime used by the Orca client on Windows.
 - Orca CLI: `~/.local/bin/orca-ide`
 - Orca profile: `~/.config/orca`
 - Runtime: Electron
-- Windows Orca client version at last check: `1.4.314`
-- WSL Orca CLI version at last check: `1.4.314`
+- Windows Orca client version at last check: `1.4.320`
+- WSL Orca CLI version at last check: `1.4.320`
 - Tailscale address: private; use the current address shown by `tailscale status --self`.
 - Runtime port: `6768`
 
@@ -147,6 +147,27 @@ python3 -c 'import json,datetime;[print(d["scope"],d.get("name"),datetime.dateti
 
 `orca-devices.json` holds device tokens and phone keys; never copy its raw contents into this repository or logs. On Nov 27, 2026, two `mobile`-scope devices were registered: one was active that day, and the other had not been seen since Oct 25, 2026 (possibly an unused pairing).
 
+### Orca shows Claude “Needs sign-in” for Ubuntu WSL
+
+**Settings → AI Provider Accounts** shows “The Claude login for Ubuntu WSL needs a fresh sign-in.” The **System default** entry uses the Claude Code login inside WSL, so sign in there. The **+** button is only for adding extra accounts.
+
+1. In an Ubuntu terminal, check the login, sign in, and check again:
+
+   ```bash
+   claude auth status    # "loggedIn": false means the login is missing or expired
+   claude auth login
+   claude auth status    # should now show "loggedIn": true
+   ```
+
+   Treat the sign-in URL and code as private; do not record them here.
+2. In Orca, select **Ubuntu WSL** at the top right of the accounts page and click the refresh icon next to the search box. The badge can stay after a successful login.
+3. If the badge remains, quit and reopen Orca on Windows.
+4. As a last resort, save your work and run `systemctl --user restart orca-server.service` from an Ubuntu terminal outside Orca. This may interrupt running Orca terminals and agents.
+
+If an already open Claude session reports an authentication error, run `/login` in it or restart it.
+
+On Dec 23, 2026, the badge remained immediately after a successful `claude auth login`, then cleared without restarting the WSL runtime.
+
 ### WSL crashes or restarts repeatedly
 
 On Nov 28, 2026, the Ubuntu WSL VM restarted seven times between about 08:00 and 08:52 (see `journalctl --list-boots`), and the laptop was rebooted too. Orca was the suspect. At the time the Windows client had just been updated to `1.4.281` while the WSL runtime was still on `1.4.240`. The WSL runtime was then updated to `1.4.281` (see [Update the manually extracted Linux AppImage](#update-the-manually-extracted-linux-appimage)).
@@ -274,6 +295,10 @@ gemini --model gemini-3.8-flash
 ```
 
 ## Last recovery record
+
+On Dec 23, 2026, Orca showed Claude as “Needs sign-in” for Ubuntu WSL because the WSL Claude Code login had expired. Running `claude auth login` in WSL restored it, and the badge cleared without restarting the runtime. See [Orca shows Claude “Needs sign-in”](#orca-shows-claude-needs-sign-in-for-ubuntu-wsl).
+
+On Dec 23, 2026, the WSL runtime was updated from `1.4.314` to match Windows Orca `1.4.320`. The AppImage passed the release SHA-512 check. After restart, both versions were verified, the service was active, port `6768` was listening on all interfaces, local HTTP returned `200`, and Windows Orca had established connections to port `6768`. The rollback copy is `~/.local/opt/orca-app/squashfs-root.1.4.314`.
 
 On Dec 18, 2026, the WSL runtime was updated from `1.4.281` to match Windows Orca `1.4.314`. The AppImage passed the release SHA-512 check. After restart, the service was active, port `6768` was listening, local HTTP returned `200`, and Windows Orca reconnected. The user confirmed that Orca Mobile also connected successfully. The rollback copy is `~/.local/opt/orca-app/squashfs-root.1.4.281`.
 
