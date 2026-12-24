@@ -168,6 +168,31 @@ If an already open Claude session reports an authentication error, run `/login` 
 
 On Dec 23, 2026, the badge remained immediately after a successful `claude auth login`, then cleared without restarting the WSL runtime.
 
+### Orca cannot import Chrome cookies on Windows
+
+Orca's built-in browser keeps its own sessions, so a site that is signed in in Chrome can still ask for sign-in in Orca. Importing cookies directly from Chrome can fail in two stages:
+
+1. **“Could not copy Google Chrome cookies database. Try closing Google Chrome first.”** Chrome is still running and has the cookie database locked. Close every Chrome window, then check for leftover processes in PowerShell:
+
+   ```powershell
+   Get-Process chrome -ErrorAction SilentlyContinue
+   ```
+
+   If any remain, save your work and run `taskkill /F /IM chrome.exe /T`, which force-closes all Chrome windows. Then select **Retry** in Orca.
+
+2. **“N cookies couldn't be decrypted.”** Retrying or closing Chrome again is unlikely to help. Current Chrome versions on Windows protect cookies with app-bound encryption, which Orca detects but cannot decrypt. See [Orca issue #13192](https://github.com/stablyai/orca/issues/13192).
+
+Use one of these instead:
+
+- **Sign in inside Orca (preferred).** If the site emails a sign-in link, request it from the Orca tab, copy the link address from the email, and paste it into that tab. Clicking the link opens it in the default browser instead.
+- **Import one site's cookies from a file.** This works only for sites that keep their session in cookies, and some sites may still require a new sign-in.
+  1. In Chrome, open the signed-in site and export its cookies as JSON with an extension such as Cookie-Editor.
+  2. Save the JSON to a file outside this repository.
+  3. In Orca's cookie import menu, choose **From File…**, select the file, and reload the site.
+  4. Delete the file and clear the clipboard. Treat exported cookies as credentials: anyone who has them can use the session until it expires. Never commit or share them.
+
+On Dec 24, 2026, with Windows Orca `1.4.320` and Chrome `159`, the first error occurred while Chrome was running. The next attempt read the database but reported 3389 cookies that could not be decrypted. The file import had not been tested when this was written.
+
 ### WSL crashes or restarts repeatedly
 
 On Nov 28, 2026, the Ubuntu WSL VM restarted seven times between about 08:00 and 08:52 (see `journalctl --list-boots`), and the laptop was rebooted too. Orca was the suspect. At the time the Windows client had just been updated to `1.4.281` while the WSL runtime was still on `1.4.240`. The WSL runtime was then updated to `1.4.281` (see [Update the manually extracted Linux AppImage](#update-the-manually-extracted-linux-appimage)).
