@@ -1,0 +1,15 @@
+[Unit]
+Description=Set WSL eth0 MTU to 1500 so full-size Tailscale packets fit
+Documentation=file:///home/irom/orca/ORCA-WSL-SETUP.md
+After=network-pre.target
+Before=tailscaled.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# eth0 can appear slightly after systemd starts; wait up to 30 seconds.
+ExecStartPre=/bin/sh -c 'i=0; until [ -e /sys/class/net/eth0 ]; do i=$((i+1)); [ "$i" -ge 30 ] && exit 1; sleep 1; done'
+ExecStart=/usr/sbin/ip link set dev eth0 mtu 1500
+
+[Install]
+WantedBy=multi-user.target

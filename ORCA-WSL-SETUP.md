@@ -147,6 +147,37 @@ python3 -c 'import json,datetime;[print(d["scope"],d.get("name"),datetime.dateti
 
 `orca-devices.json` holds device tokens and phone keys; never copy its raw contents into this repository or logs. On Nov 27, 2026, two `mobile`-scope devices were registered: one was active that day, and the other had not been seen since Oct 25, 2026 (possibly an unused pairing).
 
+### Orca Mobile says “Tabs are taking longer than expected”
+
+The phone connects, but the tab list never arrives. One cause is a low MTU on the WSL `eth0` interface: small messages get through, while full-size Tailscale packets between WSL and Windows are dropped. The service, port, and local HTTP checks all still look healthy.
+
+Check from Ubuntu:
+
+```bash
+cat /sys/class/net/eth0/mtu                                   # 1280 is too small; 1500 works
+ping -M do -c 4 -s 1000 "$(tailscale ip -4 zenbook)"          # small packets
+ping -M do -c 4 -s 1252 "$(tailscale ip -4 zenbook)"          # full-size packets
+ss -tno state established '( sport = :6768 )'                 # stuck Send-Q and growing backoff timers
+```
+
+If the small ping works and the full-size ping loses everything, raise the MTU from PowerShell on Windows. This does not restart WSL or Orca:
+
+```powershell
+wsl.exe -u root ip link set dev eth0 mtu 1500
+```
+
+Repeat the full-size ping, then tap **Retry** in Orca Mobile. The setting does not survive a WSL restart.
+
+To apply it at every WSL start, install the system service from this repository (run from the repository root):
+
+```bash
+sudo install -m 644 systemd/wsl-eth0-mtu.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now wsl-eth0-mtu.service
+```
+
+Check it with `systemctl status wsl-eth0-mtu.service --no-pager`. It runs once per start, so it does not correct a change made while WSL is running; `sudo systemctl restart wsl-eth0-mtu.service` reapplies it.
+
+Tailscale's tunnel MTU is 1280, and encryption adds about 60 bytes, so `eth0` must be larger than 1280. What set it to 1280 is not confirmed. NordVPN on Windows is a suspect: its services were running, and Tailscale briefly used what appeared to be its address on Dec 28, 2026.
+
 ### Orca shows Claude “Needs sign-in” for Ubuntu WSL
 
 **Settings → AI Provider Accounts** shows “The Claude login for Ubuntu WSL needs a fresh sign-in.” The **System default** entry uses the Claude Code login inside WSL, so sign in there. The **+** button is only for adding extra accounts.
@@ -320,6 +351,8 @@ gemini --model gemini-3.8-flash
 ```
 
 ## Last recovery record
+
+On Dec 29, 2026, Orca Mobile connected but showed “Tabs are taking longer than expected.” WSL `eth0` had an MTU of 1280, so full-size Tailscale packets were lost in both directions. Setting it to 1500 restored them without restarting WSL or Orca, and the user confirmed that tabs loaded. Windows and WSL were both on `1.4.320`. See [Orca Mobile says “Tabs are taking longer than expected”](#orca-mobile-says-tabs-are-taking-longer-than-expected).
 
 On Dec 23, 2026, Orca showed Claude as “Needs sign-in” for Ubuntu WSL because the WSL Claude Code login had expired. Running `claude auth login` in WSL restored it, and the badge cleared without restarting the runtime. See [Orca shows Claude “Needs sign-in”](#orca-shows-claude-needs-sign-in-for-ubuntu-wsl).
 
